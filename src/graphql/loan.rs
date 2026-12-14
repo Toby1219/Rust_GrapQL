@@ -1,7 +1,7 @@
-// use chrono::Utc;
+use chrono::{Utc, Duration};
 use std::{collections::HashMap, sync::Arc};
 use async_graphql::{Object, ComplexObject, SimpleObject, Context, Result, dataloader::{Loader, DataLoader}};
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, DatabaseConnection, prelude::{DateTimeUtc, Uuid}};
+use sea_orm::{ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter, Set, prelude::{DateTimeUtc, Uuid}};
 
 use entities::loan;
 use crate::graphql::{books, member};
@@ -58,6 +58,60 @@ impl LoanQuery {
             .all(db)
             .await?;
         Ok(rows.into_iter().map(LoanGphl::from).collect())
+    }
+}
+
+#[derive(Default)]
+pub struct LoanMutation;
+
+#[Object]
+impl LoanMutation {
+    async fn borrow_book(&self, ctx: &Context<'_>, member_id: Uuid, book_id: Uuid) -> Result<LoanGphl> {
+        let db = ctx.data::<DatabaseConnection>()?;
+        match loan::Entity::find().filter(
+            Condition::any() // OR
+                .add(Condition::all() // AND
+                    // Check books and member are in loan already borrwed by the requested member
+                    .add(loan::Column::BookId.eq(book_id))
+                    .add(loan::Column::MemberId.eq(member_id))
+                )
+                .add(Condition::all() // AND
+                    // Check book in in loan already borrwed by others
+                    .add(loan::Column::BookId.eq(book_id))
+                )
+            )
+            .one(db)
+            .await?
+            {
+                Some(t) => {
+                    if !t.returned{
+                        return Err(async_graphql::Error::new("Book already borrowed"));
+                    }else {
+                        let new_loan = loan::ActiveModel {
+                            id: Set(Uuid::new_v4()),
+                            member_id: Set(member_id),
+                            book_id: Set(book_id),
+                            borrowed_at: Set(Utc::now()),
+                            due_date: Set(Utc::now() + Duration::days(14)),
+                            returned: Set(false),
+                            returned_at: Set(None),
+                        }.insert(db).await?;
+                        return Ok(LoanGphl::from(new_loan));  
+                    }
+                },
+                None => {
+                    let new_loan = loan::ActiveModel {
+                        id: Set(Uuid::new_v4()),
+                        member_id: Set(member_id),
+                        book_id: Set(book_id),
+                        borrowed_at: Set(Utc::now()),
+                        due_date: Set(Utc::now() + Duration::days(14)),
+                        returned: Set(false),
+                        returned_at: Set(None),
+                    }.insert(db).await?;
+                    Ok(LoanGphl::from(new_loan))
+                }
+            }
     }
 }
 

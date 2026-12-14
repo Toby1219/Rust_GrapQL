@@ -23,9 +23,9 @@ impl From::<member::Model> for MemberGphl {
 
 #[ComplexObject]
 impl MemberGphl {
-    async fn loans(&self, ctx: &Context<'_>) -> Result<Option<Vec<LoanGphl>>> {
+    async fn loans(&self, ctx: &Context<'_>) -> Result<Vec<LoanGphl>> {
         let loader = ctx.data::<DataLoader<LoanByMemberLoader>>()?;
-        loader.load_one(self.id).await.map_err(Into::into)
+        Ok(loader.load_one(self.id).await?.unwrap_or_default())
     }
 }
 

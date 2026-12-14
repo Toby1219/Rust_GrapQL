@@ -11,7 +11,7 @@ pub struct Query(author::AuthorQuery, books::BooksQuery, member::MemeberQuery, l
 
 // Mutation
 #[derive(MergedObject, Default)]
-pub struct Mutation(author::AuthorMutation, books::BooksMutation, member::MemeberMutation);
+pub struct Mutation(author::AuthorMutation, books::BooksMutation, member::MemeberMutation, loan::LoanMutation);
 
 pub type AppSchema = Schema<Query, Mutation, EmptySubscription>;
 
