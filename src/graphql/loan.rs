@@ -80,25 +80,11 @@ impl LoanMutation {
                     .add(loan::Column::BookId.eq(book_id))
                 )
             )
+            .filter(loan::Column::Returned.eq(false))
             .one(db)
             .await?
             {
-                Some(t) => {
-                    if !t.returned{
-                        return Err(async_graphql::Error::new("Book already borrowed"));
-                    }else {
-                        let new_loan = loan::ActiveModel {
-                            id: Set(Uuid::new_v4()),
-                            member_id: Set(member_id),
-                            book_id: Set(book_id),
-                            borrowed_at: Set(Utc::now()),
-                            due_date: Set(Utc::now() + Duration::days(14)),
-                            returned: Set(false),
-                            returned_at: Set(None),
-                        }.insert(db).await?;
-                        return Ok(LoanGphl::from(new_loan));  
-                    }
-                },
+                Some(_) => return Err(async_graphql::Error::new("Book already borrowed")),
                 None => {
                     let new_loan = loan::ActiveModel {
                         id: Set(Uuid::new_v4()),
@@ -113,7 +99,10 @@ impl LoanMutation {
                 }
             }
     }
+
+    // Return book
 }
+
 
 
 pub struct LoanByMemberLoader {
